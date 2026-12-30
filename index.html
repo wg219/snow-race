@@ -144,7 +144,7 @@ const $=i=>document.getElementById(i),{PI,sin,cos,abs,min,max,floor,sqrt,exp,hyp
 const clamp=(x,a=0,b=1)=>min(b,max(a,x)),mix=(a,b,t)=>a+(b-a)*t,sm=(a,b,x)=>{x=clamp((x-a)/(b-a));return x*x*(3-2*x)};
 let seed=7;const rnd=()=>{seed=seed*16807%2147483647;return seed/2147483647},rr=(a,b)=>a+(b-a)*rnd();
 const LVN=['가볍게','보통','최고'];let lvPick='auto';try{lvPick=localStorage.getItem('snowrace.q')||'auto'}catch{}
-const LV=[{sm:0,rk:4,rd:55,far:330,cap:.62e6,q0:.8,qm:.62,ref:24,shd:34,tap:5,vol:8,sd:2},{sm:2,rk:3,rd:130,far:600,cap:1.3e6,q0:.9,qm:.6,ref:60,shd:60,tap:7,vol:12,sd:1},{sm:4,rk:2,rd:400,far:2e3,cap:4.2e6,q0:1,qm:.7,ref:140,shd:999,tap:10,vol:18,sd:1}];let lv=2;
+const LV=[{sm:0,rk:4,rd:55,far:330,cap:1e6,q0:.9,qm:.7,ref:24,shd:34,tap:5,vol:8,sd:2},{sm:2,rk:3,rd:130,far:600,cap:1.6e6,q0:1,qm:.75,ref:60,shd:60,tap:7,vol:12,sd:1},{sm:4,rk:2,rd:400,far:2e3,cap:4.2e6,q0:1,qm:.7,ref:140,shd:999,tap:10,vol:18,sd:1}];let lv=2;
 const isTouch=matchMedia('(pointer:coarse)').matches,calm=matchMedia('(prefers-reduced-motion:reduce)').matches;
 
 /* ---------- 12가지 기법 ---------- */
@@ -153,7 +153,7 @@ const FX=[
 ['PBR material','자동차가 실제 차처럼 보여요'],['HDRI sky','하늘에 노을이 져요'],['soft shadows','길 위에 그림자가 부드럽게 깔려요'],
 ['planar reflection','젖은 도로에 풍경이 비쳐요'],['subsurface scattering','눈 속으로 빛이 스며들어요'],['particles','바퀴 뒤로 눈이 튀어요'],
 ['volumetric light','전조등 빛이 길게 뻗어요'],['motion blur','속도감이 살아나요'],['color grade','색감이 영화처럼 바뀌어요']];
-const on=FX.map((_,i)=>!(calm&&i===10));
+const on=FX.map((_,i)=>i!==10);
 const U={fx:{value:new Float32Array(12)},t:{value:0}};
 
 /* ---------- 렌더러 ---------- */
@@ -865,20 +865,22 @@ const mVol=pass(`uniform sampler2D tD,tN;uniform mat4 iVP;uniform vec3 cp,hp,hd;
  for(int i=0;i<VN;i++){vec3 p=cp+r*(float(i)+j)*s;vec3 q=p-hp;float e=length(q);float c=dot(q/e,hd);float n=texture2D(tN,p.xz*.045+vec2(tm*.03,p.y*.09)).r;a+=smoothstep(.93,.995,c)*exp(-e*.06)*(.35+1.1*n)*s*smoothstep(0.,1.5,e);}
  gl_FragColor=vec4(vec3(.72,.85,1.)*a*.017*vk,1.);}`,{tD:{value:rt.depthTexture},tN:U.tN,iVP:Q.iVP,cp:Q.cp,hp:U.hp,hd:U.hd,tm:U.t,vk:{value:1}});
 const mFin=pass(`uniform sampler2D t,tD,b,c,vl;uniform mat4 iVP,pVP,iC;uniform float fx[12],k,asp,bst,tm;uniform sampler2D tN;uniform vec3 bx;
+ vec3 crisp(vec2 u,vec2 px){vec2 p=u/px,c=floor(p-.5)+.5,f=p-c,w0=f*(-.5+f*(1.-.5*f)),w1=1.+f*f*(-2.5+1.5*f),w2=f*(.5+f*(2.-1.5*f)),w3=f*f*(-.5+.5*f),w=w1+w2,a=(c-1.)*px,b_=(c+w2/w)*px,d=(c+2.)*px;
+  vec3 m=min(texture2D(t,b_).rgb,20.),r=m*w.x*w.y;float s=w.x*w.y;r+=min(texture2D(t,vec2(b_.x,a.y)).rgb,20.)*w.x*w0.y+min(texture2D(t,vec2(a.x,b_.y)).rgb,20.)*w0.x*w.y+min(texture2D(t,vec2(d.x,b_.y)).rgb,20.)*w3.x*w.y+min(texture2D(t,vec2(b_.x,d.y)).rgb,20.)*w.x*w3.y;s+=w.x*w0.y+w0.x*w.y+w3.x*w.y+w.x*w3.y;return clamp(r/s,m*.6,m*1.6+.02);}
  vec3 wp(vec2 u){float z=texture2D(tD,u).r;vec4 w=iVP*vec4(u*2.-1.,z*2.-1.,1.);return w.xyz/w.w;}
  bool inCar(vec3 p){vec3 q=(iC*vec4(p,1.)).xyz;return abs(q.x)<bx.x&&q.y>.05&&q.y<bx.y&&abs(q.z)<bx.z;}
  vec3 aces(vec3 x){return clamp(x*(2.51*x+.03)/(x*(2.43*x+.59)+.14),0.,1.);}
- void main(){vec3 col=texture2D(t,v).rgb;vec2 px=1./vec2(textureSize(t,0));vec3 nb=min(texture2D(t,v+vec2(px.x,0.)).rgb,3.)+min(texture2D(t,v-vec2(px.x,0.)).rgb,3.)+min(texture2D(t,v+vec2(0.,px.y)).rgb,3.)+min(texture2D(t,v-vec2(0.,px.y)).rgb,3.);
+ void main(){vec2 px=1./vec2(textureSize(t,0));vec3 col=crisp(v,px);vec3 nb=min(texture2D(t,v+vec2(px.x,0.)).rgb,3.)+min(texture2D(t,v-vec2(px.x,0.)).rgb,3.)+min(texture2D(t,v+vec2(0.,px.y)).rgb,3.)+min(texture2D(t,v-vec2(0.,px.y)).rgb,3.);
 #ifdef NOAA
  {vec3 w_=vec3(.3,.6,.1);vec3 cN=min(texture2D(t,v+vec2(0.,px.y)).rgb,3.),cS=min(texture2D(t,v-vec2(0.,px.y)).rgb,3.),cE=min(texture2D(t,v+vec2(px.x,0.)).rgb,3.),cW=min(texture2D(t,v-vec2(px.x,0.)).rgb,3.);float lN=sqrt(dot(cN,w_)),lS=sqrt(dot(cS,w_)),lE=sqrt(dot(cE,w_)),lW=sqrt(dot(cW,w_)),lC=sqrt(dot(min(col,3.),w_)),hi=max(lC,max(max(lN,lS),max(lE,lW))),lo=min(lC,min(min(lN,lS),min(lE,lW)));
- if(hi-lo>max(.05,hi*.13)){vec2 dr=vec2(lS-lN,lE-lW)*vec2(1.,1.);dr=vec2(-(lN-lS),(lE-lW));dr/=max(min(abs(dr.x),abs(dr.y)),.02)+.001;dr=clamp(dr,-3.,3.)*px;vec3 a_=.5*(texture2D(t,v+dr*.18).rgb+texture2D(t,v-dr*.18).rgb),b_=a_*.5+.25*(texture2D(t,v+dr*.5).rgb+texture2D(t,v-dr*.5).rgb);float lb=sqrt(dot(min(b_,3.),w_));col=lb<lo||lb>hi?a_:b_;}
- else if(max(col.r,max(col.g,col.b))<2.)col=max(col+(col-nb*.25)*.5,col*.6);}
+ if(hi-lo>max(.05,hi*.13)){vec2 dr=vec2(lS-lN,lE-lW)*vec2(1.,1.);dr=vec2(-(lN-lS),(lE-lW));dr/=max(min(abs(dr.x),abs(dr.y)),.02)+.001;dr=clamp(dr,-3.,3.)*px;vec3 a_=.5*(texture2D(t,v+dr*.18).rgb+texture2D(t,v-dr*.18).rgb),b_=a_*.5+.25*(texture2D(t,v+dr*.5).rgb+texture2D(t,v-dr*.5).rgb);float lb=sqrt(dot(min(b_,3.),w_));col=mix(col,lb<lo||lb>hi?a_:b_,.75);}
+ else if(max(col.r,max(col.g,col.b))<2.)col=clamp(col+(col-nb*.25)*.9,col*.6,col*1.5+.02);}
 #else
  if(max(col.r,max(col.g,col.b))<2.)col=max(col+(col-nb*.25)*.45,col*.6);
 #endif
 
  if(fx[10]>.5){vec3 p=wp(v);if(!inCar(p)){vec4 q=pVP*vec4(p,1.);vec2 d=(v-(q.xy/q.w*.5+.5))*k;float m=length(d);d*=min(1.,.075/max(m,1e-5));if(m>.0008){float j=fract(52.98*fract(dot(gl_FragCoord.xy,vec2(.0671,.00584))));float w=1.;for(int i=0;i<TN;i++){vec2 u=v+d*((float(i)+j)/float(TN)-.5);if(!inCar(wp(u))){col+=min(texture2D(t,u).rgb,vec3(14.));w+=1.;}}col/=w;}}}
- col+=texture2D(b,v).rgb*.26+texture2D(c,v).rgb*.16+texture2D(vl,v).rgb*fx[9];
+ col+=texture2D(b,v).rgb*.17+texture2D(c,v).rgb*.08+texture2D(vl,v).rgb*fx[9];
  vec2 e=v-.5;
  if(bst>.01){vec2 q=e*vec2(asp,1.);float l=length(q);float an=atan(q.y,q.x);float n=texture2D(tN,vec2(an*1.9,l*.05-tm*.7)).g*texture2D(tN,vec2(an*.7,l*.1-tm*1.3)).r;col+=vec3(.75,.9,1.3)*smoothstep(.42,.75,n)*smoothstep(.34,.85,l)*bst*.26;}
  if(fx[11]>.5){col*=.82;col=aces(col);float l=dot(col,vec3(.21,.72,.07));col=mix(col,col*col*(3.-2.*col),.18);col=mix(vec3(l),col,1.06);
@@ -889,7 +891,7 @@ const mFin=pass(`uniform sampler2D t,tD,b,c,vl;uniform mat4 iVP,pVP,iC;uniform f
  {t:{value:rt.texture},tD:{value:rt.depthTexture},b:{value:b1.texture},c:{value:c1.texture},vl:{value:v1.texture},iVP:Q.iVP,pVP:Q.pVP,iC:Q.iC,fx:U.fx,k:{value:1},asp:{value:1},bst:{value:0},tm:U.t,tN:U.tN,bx:{value:V3(1,1,1)}});
 const setLv=(n,first)=>{lv=clamp(n,0,2);const l=LV[lv];mVol.defines={VN:l.vol};mFin.defines={TN:l.tap,...(l.sm?{}:{NOAA:1})};mVol.needsUpdate=mFin.needsUpdate=true;rt.samples=isTouch?min(2,l.sm):l.sm;q=l.q0;if(!first){rt.dispose();size()}};
 let q=1,W=0,H=0,qE=1;const DPR=min(devicePixelRatio||1,isTouch?1.75:2);
-const size=()=>{W=innerWidth;H=innerHeight;if(!W||!H)return;const pr=min(DPR,sqrt(LV[lv].cap/(W*H)))*q;R.setPixelRatio(pr);R.setSize(W,H,false);const w=max(2,floor(W*pr)),h=max(2,floor(H*pr)),z=(r,k)=>r.setSize(max(2,floor(w/k)),max(2,floor(h/k)));z(rt,1);z(rf,LV[lv].rk);z(b1,4);z(b2,4);z(v1,4);z(v2,4);z(c1,12);z(c2,12);cam.aspect=W/H;mFin.uniforms.asp.value=W/H;ptMat.uniforms.h.value=h;document.body.classList.toggle('touch',isTouch)};
+const size=()=>{W=innerWidth;H=innerHeight;if(!W||!H)return;const pr=min(DPR,sqrt(LV[lv].cap/(W*H)))*q;R.setPixelRatio(max(pr,min(DPR,sqrt(2.1e6/(W*H)))));R.setSize(W,H,false);const w=max(2,floor(W*pr)),h=max(2,floor(H*pr)),z=(r,k)=>r.setSize(max(2,floor(w/k)),max(2,floor(h/k)));z(rt,1);z(rf,LV[lv].rk);z(b1,4);z(b2,4);z(v1,4);z(v2,4);z(c1,12);z(c2,12);cam.aspect=W/H;mFin.uniforms.asp.value=W/H;ptMat.uniforms.h.value=h;document.body.classList.toggle('touch',isTouch)};
 const blur=(a,b,k)=>{mBlur.uniforms.t.value=a.texture;mBlur.uniforms.d.value.set(k/a.width,0);run(mBlur,b);mBlur.uniforms.t.value=b.texture;mBlur.uniforms.d.value.set(0,k/a.height);run(mBlur,a)};
 
 /* 7. 평면 반사: 도로면 아래로 뒤집은 카메라로 한 번 더 그림 */
@@ -902,7 +904,7 @@ const draw=dt=>{cam.updateMatrixWorld();
   ground.visible=false;const a=spray.visible,b=fall.visible,l=lampCone.visible;spray.visible=fall.visible=lampCone.visible=false;aoM.visible=false;const cq=cam.position,cs_=(y,d)=>{const b=y.boundingSphere.center;const e=hypot(b.x-cq.x,b.z-cq.z);if(y.geometry===quad)y.renderOrder=1+e*.001;return e-y.boundingSphere.radius<d};for(const y of CH)y.visible=cs_(y,LV[lv].rd);const hid=[];for(const c of[...ai,...bus])if(c.G.visible&&(state==='menu'||hypot(c.x-me.x,c.z-me.z)>LV[lv].ref)){hid.push(c);c.G.visible=false}{const p4=cPl.copy(clip[0]).applyMatrix4(rc.matrixWorldInverse),e=rc.projectionMatrix.elements,a=p4.normal,qx=(Math.sign(a.x)+e[8])/e[0],qy=(Math.sign(a.y)+e[9])/e[5],qw=(1+e[10])/e[14],k=2/(a.x*qx+a.y*qy-a.z+p4.constant*qw);e[2]=a.x*k;e[6]=a.y*k;e[10]=a.z*k+1;e[14]=p4.constant*k}ground.renderOrder=6;ground.traverse(o=>o.renderOrder=6);R.setRenderTarget(rf);R.clear();R.render(scene,rc);for(const c of hid)c.G.visible=true;ground.visible=true;spray.visible=a;fall.visible=b;lampCone.visible=l;aoM.visible=true}
  for(const y of CH){const b=y.boundingSphere.center;y.visible=hypot(b.x-cam.position.x,b.z-cam.position.z)-y.boundingSphere.radius<LV[lv].far*(y.geometry===cg||y.geometry===quad?1.6:1)}R.setRenderTarget(rt);R.clear();R.render(scene,cam);
  const vp=new T.Matrix4().multiplyMatrices(cam.projectionMatrix,cam.matrixWorldInverse);Q.iVP.value.copy(vp).invert();if(!frozen){Q.pVP.value.copy(lastVP);lastVP.copy(vp)}Q.cp.value.copy(cam.position);me.G.updateMatrixWorld();Q.iC.value.copy(me.G.matrixWorld).invert();
- mFin.uniforms.k.value=clamp(1/60/max(dt,.004),.1,2.5)*.5;
+ mFin.uniforms.k.value=clamp(1/60/max(dt,.004),.1,2.5)*.28;
  run(mBright,b1);blur(b1,b2,1);mBlur.uniforms.t.value=b1.texture;mBlur.uniforms.d.value.set(.004,0);run(mBlur,c1);blur(c1,c2,1);blur(c1,c2,2);
  mVol.uniforms.vk.value=volK;mFin.uniforms.bst.value=boostFx;mFin.uniforms.bx.value.set((me.bw||me.wid/2)+.35,me.hh+.4,me.len/2+.4);if(on[9]){run(mVol,v1);blur(v1,v2,1)}
  run(mFin,null)};
@@ -945,8 +947,8 @@ let state='menu',view=0,mode=0,clock=0,cnt=0,lapT=0,best=0,laps=[],nitro=1,got=0
 const LAPS=3,fmt=t=>floor(t/60)+':'+(t%60).toFixed(1).padStart(4,'0');
 const sayCount=t=>$('count').textContent=t;
 const hide=()=>{for(const k in pool){pool[k].G.visible=false}};
-const grid=()=>{Object.assign(me,{s:-58,d:2.2,v:0,psi:0,slip:0,st:0});ai.forEach((c,i)=>Object.assign(c,{s:-49+i*10,d:i%2?2.4:-2.4,v:0,psi:0,slip:0,st:0,td:i%2?2.4:-2.4,base:[54,55.5,57,58.5,60][i],tw:rr(1,5)}));bus.forEach((b,i)=>Object.assign(b,{s:L*(.22+i*.31),d:i%2?-6:6,v:15}));for(const c of[me,...ai,...bus]){c.grip=1;c.spin=0;c.hz=c.hz0=0;c.slip=0;c.ls=null;c.y=at(c.s,0).y;c.vy=0;c.turbo=0;c.fl=0;c.air=false}};
-const start=m=>{mode=m;audio();document.activeElement?.blur();fxOpen(false);for(const i of['start','end','pause'])$(i).hidden=true;$('hud').hidden=false;$('touch').hidden=!isTouch;paused=false;manual=false;if(m){on.fill(false);got=0}else if(on.every(x=>!x)||mode0)on.forEach((_,i)=>on[i]=!(calm&&i===10));mode0=!!m;
+const grid=()=>{Object.assign(me,{s:-7,d:0,v:0,psi:0,slip:0,st:0});ai.forEach((c,i)=>Object.assign(c,{s:i<2?-7:-19,d:[-5.2,5.2,-5.2,0,5.2][i],v:0,psi:0,slip:0,st:0,td:[-5.2,5.2,-5.2,0,5.2][i],base:[59.5,61,57,60,62.5][i],tw:rr(2.5,6)}));bus.forEach((b,i)=>Object.assign(b,{s:L*(.22+i*.31),d:i%2?-6:6,v:15}));for(const c of[me,...ai,...bus]){c.grip=1;c.spin=0;c.hz=c.hz0=0;c.slip=0;c.ls=null;c.y=at(c.s,0).y;c.vy=0;c.turbo=0;c.fl=0;c.air=false}};
+const start=m=>{mode=m;audio();document.activeElement?.blur();fxOpen(false);for(const i of['start','end','pause'])$(i).hidden=true;$('hud').hidden=false;$('touch').hidden=!isTouch;paused=false;manual=false;if(m){on.fill(false);got=0}else if(on.every(x=>!x)||mode0)on.forEach((_,i)=>on[i]=i!==10);mode0=!!m;
  hide();me=getV(VEH[selV]);const rest=VEH.filter((_,i)=>i!==selV);for(let i=rest.length-1;i>0;i--){const j=floor(Math.random()*(i+1));[rest[i],rest[j]]=[rest[j],rest[i]]}ai=rest.slice(0,5).map(getV);for(const c of[me,...ai])c.G.visible=true;bus.forEach(b=>b.G.visible=!MAP.fr);hzMsg=-9;
  grid();seedTrail();cans.forEach(c=>c.t=0);setDusk(0);apply();clock=lapT=best=drift=0;laps=[];nitro=.5;state='count';cnt=3.6;snapCam=true;warm=2.5;qBad=9;good=0;voice(me.T.voice);look(1/60);R.compile(scene,cam)};
 let mode0=false,snapCam=true,hzMsg=-9,flash=0,flT=5;
@@ -994,13 +996,13 @@ const step=dt=>{
   if(state!=='count')for(const q of pads)if(!c.air&&abs(mod(q.s-c.s+L/2,L)-L/2)<4&&abs(q.d-c.d)<1.8)c.turbo=max(c.turbo,1.1);
   c.tw-=dt;if(c.tw<0){c.tw=rr(2,6);c.td=[-5,-2,1.5,5][floor(rnd()*4)]}
   for(const o of all)if(o!==c){let g=mod(o.s-c.s+L/2,L)-L/2;const cl=(o.wid+c.wid)/2+.6;if(g>0&&g<26&&abs(o.d-c.d)<cl&&o.v<c.v+2){c.td=o.d>0?o.d-cl-1.4:o.d+cl+1.4;if(g<(o.len+c.len)/2+3)vt=min(vt,o.v)}}
-  c.hz=state==='count'?0:onHaz(c);if(c.hz){vt=min(vt,hzT.drag>20?34:48);if(!c.hz0&&hzT.grip<.5){c.spin=(Math.random()<.5?-1:1)*rr(.3,.55);c.td=clamp(c.d+Math.sign(c.spin)*rr(1.5,3.5),-7,7);c.tw=1.2}}c.hz0=c.hz;c.spin=(c.spin||0)*exp(-dt*1.7);c.slip=c.spin*sin(U.t.value*4);if(MAP.fr)vt=c.base*rb*(p.g<-.2?1.35:1)+(c.turbo>0?14:0);c.v+=clamp(vt-c.v,-20*dt,13*dt);const od=c.d,m=9.2-c.wid/2;c.d+=clamp(clamp(c.td,-m,m)-c.d,-1,1)*dt*min(3.4,c.v*.2);c.psi=c.v>3?(c.d-od)/dt/max(c.v,8):0;c.st=clamp(p.k*16,-1,1);c.s+=c.v*dt}
+  c.hz=state==='count'?0:onHaz(c);if(c.hz){vt=min(vt,hzT.drag>20?34:48);if(!c.hz0&&hzT.grip<.5){c.spin=(Math.random()<.5?-1:1)*rr(.3,.55);c.td=clamp(c.d+Math.sign(c.spin)*rr(1.5,3.5),-7,7);c.tw=1.2}}c.hz0=c.hz;c.spin=(c.spin||0)*exp(-dt*1.7);c.slip=c.spin*sin(U.t.value*4);if(MAP.fr&&state!=='count')vt=c.base*rb*(p.g<-.2?1.35:1)+(c.turbo>0?14:0);c.v+=clamp(vt-c.v,-20*dt,(c.turbo>0?20:max(3,16*(1-(c.v/74)**2)))*dt);if(state==='count')c.v=0;const od=c.d,m=9.2-c.wid/2;c.d+=clamp(clamp(c.td,-m,m)-c.d,-1,1)*dt*min(3.4,c.v*.2);c.psi=c.v>3?(c.d-od)/dt/max(c.v,8):0;c.st=clamp(p.k*16,-1,1);c.s+=c.v*dt}
  if(state!=='menu')for(const b of bus)b.s+=b.v*dt;
  if(racing)for(const o of MAP.fr?ai:[...ai,...bus]){const g=mod(o.s-me.s+L/2,L)-L/2,l=(o.len+me.len)/2,w=(o.wid+me.wid)/2,x=o.d-me.d;if(abs(g)<l&&abs(x)<w&&(MAP.fr||abs(o.y-me.y)<2.2)){if(l-abs(g)<(w-abs(x))*1.6&&abs(g)>l*.6){if(g>0){const dv=max(0,me.v-o.v);if(dv>2){bump_=min(1,dv*.05);beep(90,.2)}me.s-=l-abs(g);me.v=min(me.v,o.v*.9);if(!o.bus)o.v+=dv*.3}else{o.s-=l-abs(g);const v=o.v;o.v=me.v*.9;me.v=min(80,me.v+max(0,v-me.v)*.3)}}else{const s=Math.sign(x)||1,u=w-abs(x);me.d-=s*u*(o.bus?1:.6);if(!o.bus)o.d+=s*u*.4;me.psi-=s*.03;me.v*=1-.25*dt;bump_=max(bump_,.25)}}}
  for(const c of all)place(c,dt);spinCans(dt);for(const f of ticks)f(dt,U.t.value);
  if(MAP.rain){flT-=dt;if(flT<0){flT=rr(4,10);flash=calm?.25:1;setTimeout(thunder,rr(300,1300))}flash=max(0,flash-dt*2.8);const f=flash*(.55+.45*sin(U.t.value*70));skyU.fl.value=max(0,f);hemi.intensity=(on[4]?.05:1.25)+max(0,f)*2.6}else if(skyU.fl.value)skyU.fl.value=0;
  rank=1+ai.filter(c=>c.s>me.s).length;
- if(state==='count'){cnt-=dt;const n=Math.ceil(cnt);if(cnt<=0){state='race';sayCount('출발!');beep(880,.5);setTimeout(()=>sayCount(''),800);if(K.u||K.n)boostOn(.7,['로켓 스타트!',''])}else if(n<=3&&$('count').textContent!=n){sayCount(n);beep(440)}else if(n>3)sayCount('')}
+ if(state==='count'){cnt-=dt;const n=Math.ceil(cnt);if(cnt<=0){state='race';for(const c of ai)c.turbo=rr(.3,1.1);sayCount('출발!');beep(880,.5);setTimeout(()=>sayCount(''),800);if(K.u||K.n)boostOn(.7,['로켓 스타트!',''])}else if(n<=3&&$('count').textContent!=n){sayCount(n);beep(440)}else if(n>3)sayCount('')}
  if(racing){clock+=dt;const pr=max(0,me.s);setDusk(clamp(pr/(L*LAPS)*1.35-.05));
   const l=floor(pr/L);if(l>laps.length){const t=clock-lapT;lapT=clock;laps.push(t);best=best?min(best,t):t;if(l<LAPS){toast(l+1===LAPS?'마지막 바퀴':l+1+'바퀴째','이번 바퀴 '+fmt(t));beep(660,.3)}}
   if(mode){const n=min(12,floor(pr/(L*LAPS/13)));while(got<n){on[got]=true;apply();toast(got+1+'. '+FX[got][0],FX[got][1]);beep(990,.25);got++}}
@@ -1057,7 +1059,7 @@ const boot=async()=>{try{await Promise.race([Promise.all([document.fonts.load('4
  bus=[0,1,2].map(mkBus);setLv(lv,true);size();me=getV(VEH[selV]);await prep(MAPS[selM]);buildMap(MAPS[selM]);chips();stats();menu();if(isTouch)$('keys').textContent='가속은 자동. 왼쪽 버튼 두 개로 방향, 오른쪽 버튼으로 감속과 부스트. 감속하며 꺾으면 드리프트, 풀면 부스터가 터집니다.';
  const qt=()=>$('g4').textContent='화질: '+(lvPick==='auto'?'자동('+LVN[lv]+')':LVN[lv]);qt();$('g4').onclick=()=>{lvPick=lvPick==='auto'?'0':lvPick==='2'?'auto':String(+lvPick+1);try{localStorage.setItem('snowrace.q',lvPick)}catch{}if(lvPick!=='auto')setLv(+lvPick);warm=1;good=0;qBad=9;qt()};
  window.READY=1;$('g1').textContent='레이스 시작';$('g1').disabled=$('g2').disabled=false;
- window.GAME={R,setLv,rt,sun,get lv(){return lv},get q(){return q},get haz(){return haz},get cans2(){return cans},trailRT,buses:bus,VEH,MAPS,pickV,at,cans:()=>cans,setMap:async i=>{selM=i;await prep(MAPS[i]);buildMap(MAPS[i]);menu()},pads:()=>pads,cam,me:()=>me,K,on,apply,setDusk,start,step,look,draw,size,flushTrail,hud,get L(){return L},get P(){return P},get rank(){return rank},get state(){return state},set paused(v){paused=v}};requestAnimationFrame(tick)};
+ window.GAME={R,ai:()=>ai,setLv,rt,sun,get lv(){return lv},get q(){return q},get haz(){return haz},get cans2(){return cans},trailRT,buses:bus,VEH,MAPS,pickV,at,cans:()=>cans,setMap:async i=>{selM=i;await prep(MAPS[i]);buildMap(MAPS[i]);menu()},pads:()=>pads,cam,me:()=>me,K,on,apply,setDusk,start,step,look,draw,size,flushTrail,hud,get L(){return L},get P(){return P},get rank(){return rank},get state(){return state},set paused(v){paused=v}};requestAnimationFrame(tick)};
 boot().catch(e=>{console.error(e);$('g1').textContent='이 기기에서는 3D를 실행할 수 없어요'});
 </script>
 </body>
