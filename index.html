@@ -144,7 +144,7 @@ const $=i=>document.getElementById(i),{PI,sin,cos,abs,min,max,floor,sqrt,exp,hyp
 const clamp=(x,a=0,b=1)=>min(b,max(a,x)),mix=(a,b,t)=>a+(b-a)*t,sm=(a,b,x)=>{x=clamp((x-a)/(b-a));return x*x*(3-2*x)};
 let seed=7;const rnd=()=>{seed=seed*16807%2147483647;return seed/2147483647},rr=(a,b)=>a+(b-a)*rnd();
 const LVN=['가볍게','보통','최고'];let lvPick='auto';try{lvPick=localStorage.getItem('snowrace.q')||'auto'}catch{}
-const LV=[{sm:0,rk:4,cap:.62e6,q0:.8,qm:.5,ref:32,tap:5,vol:8,sd:2},{sm:2,rk:3,cap:1.3e6,q0:.9,qm:.6,ref:60,tap:7,vol:12,sd:1},{sm:4,rk:2,cap:4.2e6,q0:1,qm:.7,ref:140,tap:10,vol:18,sd:1}];let lv=2;
+const LV=[{sm:0,rk:4,cap:.62e6,q0:.8,qm:.5,ref:24,shd:34,tap:5,vol:8,sd:2},{sm:2,rk:3,cap:1.3e6,q0:.9,qm:.6,ref:60,shd:60,tap:7,vol:12,sd:1},{sm:4,rk:2,cap:4.2e6,q0:1,qm:.7,ref:140,shd:999,tap:10,vol:18,sd:1}];let lv=2;
 const isTouch=matchMedia('(pointer:coarse)').matches,calm=matchMedia('(prefers-reduced-motion:reduce)').matches;
 
 /* ---------- 12가지 기법 ---------- */
@@ -871,13 +871,13 @@ const size=()=>{W=innerWidth;H=innerHeight;if(!W||!H)return;const pr=min(DPR,sqr
 const blur=(a,b,k)=>{mBlur.uniforms.t.value=a.texture;mBlur.uniforms.d.value.set(k/a.width,0);run(mBlur,b);mBlur.uniforms.t.value=b.texture;mBlur.uniforms.d.value.set(0,k/a.height);run(mBlur,a)};
 
 /* 7. 평면 반사: 도로면 아래로 뒤집은 카메라로 한 번 더 그림 */
-const rc=new T.PerspectiveCamera(),clip=[new T.Plane(new T.Vector3(0,1,0),-.02)],bias=new T.Matrix4().set(.5,0,0,.5,0,.5,0,.5,0,0,.5,.5,0,0,0,1),v3=new T.Vector3(),f3=new T.Vector3();
+const cPl=new T.Plane(),rc=new T.PerspectiveCamera(),clip=[new T.Plane(new T.Vector3(0,1,0),-.02)],bias=new T.Matrix4().set(.5,0,0,.5,0,.5,0,.5,0,0,.5,.5,0,0,0,1),v3=new T.Vector3(),f3=new T.Vector3();
 let lastVP=new T.Matrix4();
 const draw=dt=>{cam.updateMatrixWorld();
- R.shadowMap.needsUpdate=on[5];
+ R.shadowMap.needsUpdate=on[5];for(const c of[me,...ai,...bus]){if(!c.cs){c.cs=[];c.G.traverse(o=>{if(o.castShadow)c.cs.push(o)});c.near=true}const n=c===me||hypot(c.x-me.x,c.z-me.z)<LV[lv].shd;if(n!==c.near){c.near=n;for(const o of c.cs)o.castShadow=n}}
  if(on[6]){rc.projectionMatrix.copy(cam.projectionMatrix);rc.projectionMatrixInverse.copy(cam.projectionMatrixInverse);const pl=U.pl.value,rp=at(me.s,0,o1),pn=MAP.fr?V3(rp.ux,rp.uy,rp.uz).normalize():V3(-rp.tx*rp.g,1,-rp.tz*rp.g).normalize(),pw=-(pn.x*rp.x+pn.y*rp.y+pn.z*rp.z);pl.set(pn.x,pn.y,pn.z,pw);clip[0].normal.copy(pn);clip[0].constant=pw-.03;
   cam.getWorldDirection(f3);v3.copy(cam.position);const td=v3.clone().add(f3);v3.addScaledVector(pn,-2*(v3.dot(pn)+pw));td.addScaledVector(pn,-2*(td.dot(pn)+pw));rc.position.copy(v3);rc.up.set(0,1,0).applyQuaternion(cam.quaternion);rc.up.addScaledVector(pn,-2*rc.up.dot(pn));rc.lookAt(td);rc.updateMatrixWorld();U.rM.value.copy(bias).multiply(rc.projectionMatrix).multiply(rc.matrixWorldInverse);
-  ground.visible=false;const a=spray.visible,b=fall.visible,l=lampCone.visible;spray.visible=fall.visible=lampCone.visible=false;aoM.visible=false;const hid=[];for(const c of[...ai,...bus])if(c.G.visible&&(state==='menu'||hypot(c.x-me.x,c.z-me.z)>LV[lv].ref)){hid.push(c);c.G.visible=false}R.clippingPlanes=clip;R.setRenderTarget(rf);R.clear();R.render(scene,rc);R.clippingPlanes=[];for(const c of hid)c.G.visible=true;ground.visible=true;spray.visible=a;fall.visible=b;lampCone.visible=l;aoM.visible=true}
+  ground.visible=false;const a=spray.visible,b=fall.visible,l=lampCone.visible;spray.visible=fall.visible=lampCone.visible=false;aoM.visible=false;const hid=[];for(const c of[...ai,...bus])if(c.G.visible&&(state==='menu'||hypot(c.x-me.x,c.z-me.z)>LV[lv].ref)){hid.push(c);c.G.visible=false}{const p4=cPl.copy(clip[0]).applyMatrix4(rc.matrixWorldInverse),e=rc.projectionMatrix.elements,a=p4.normal,qx=(Math.sign(a.x)+e[8])/e[0],qy=(Math.sign(a.y)+e[9])/e[5],qw=(1+e[10])/e[14],k=2/(a.x*qx+a.y*qy-a.z+p4.constant*qw);e[2]=a.x*k;e[6]=a.y*k;e[10]=a.z*k+1;e[14]=p4.constant*k}R.setRenderTarget(rf);R.clear();R.render(scene,rc);for(const c of hid)c.G.visible=true;ground.visible=true;spray.visible=a;fall.visible=b;lampCone.visible=l;aoM.visible=true}
  R.setRenderTarget(rt);R.clear();R.render(scene,cam);
  const vp=new T.Matrix4().multiplyMatrices(cam.projectionMatrix,cam.matrixWorldInverse);Q.iVP.value.copy(vp).invert();if(!frozen){Q.pVP.value.copy(lastVP);lastVP.copy(vp)}Q.cp.value.copy(cam.position);me.G.updateMatrixWorld();Q.iC.value.copy(me.G.matrixWorld).invert();
  mFin.uniforms.k.value=clamp(1/60/max(dt,.004),.1,2.5)*.5;
