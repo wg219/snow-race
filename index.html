@@ -144,7 +144,7 @@ const $=i=>document.getElementById(i),{PI,sin,cos,abs,min,max,floor,sqrt,exp,hyp
 const clamp=(x,a=0,b=1)=>min(b,max(a,x)),mix=(a,b,t)=>a+(b-a)*t,sm=(a,b,x)=>{x=clamp((x-a)/(b-a));return x*x*(3-2*x)};
 let seed=7;const rnd=()=>{seed=seed*16807%2147483647;return seed/2147483647},rr=(a,b)=>a+(b-a)*rnd();
 const LVN=['가볍게','보통','최고'];let lvPick='auto';try{lvPick=localStorage.getItem('snowrace.q')||'auto'}catch{}
-const LV=[{sm:0,rk:4,rd:55,far:330,cap:1e6,q0:.9,qm:.7,ref:24,shd:34,tap:5,vol:8,sd:2},{sm:2,rk:3,rd:130,far:600,cap:1.6e6,q0:1,qm:.75,ref:60,shd:60,tap:7,vol:12,sd:1},{sm:4,rk:2,rd:400,far:2e3,cap:4.2e6,q0:1,qm:.7,ref:140,shd:999,tap:10,vol:18,sd:1}];let lv=2;
+const LV=[{sm:0,rk:4,rd:55,far:330,cap:1e6,q0:.75,qm:.65,ref:24,shd:34,tap:5,vol:8,sd:2},{sm:2,rk:3,rd:130,far:600,cap:1.6e6,q0:1,qm:.75,ref:60,shd:60,tap:7,vol:12,sd:1},{sm:4,rk:2,rd:400,far:2e3,cap:4.2e6,q0:1,qm:.7,ref:140,shd:999,tap:10,vol:18,sd:1}];let lv=2;
 const isTouch=matchMedia('(pointer:coarse)').matches,calm=matchMedia('(prefers-reduced-motion:reduce)').matches;
 
 /* ---------- 12가지 기법 ---------- */
